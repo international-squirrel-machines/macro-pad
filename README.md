@@ -66,6 +66,12 @@ VID/PID: **0x1209 / 0x000A**. Default map: F1–F16.
 
 - VBUS 5 V → module LDO → +3V3. USB-C CC 5.1 kΩ to GND.
 
+### Host report tracking
+
+The default firmware sends eight bytes: a modifier byte, a reserved byte, and six key slots. F1–F12 use usages `0x3A–0x45` and F13–F16 use `0x68–0x6B`. Empty slots are zero. The firmware publishes at most six pressed keys per snapshot.
+
+`report_tracker.ReportTracker` accepts one raw report at a time and returns sorted function-key numbers newly pressed or released. Duplicate reports produce no changes. Invalid reports raise an error without changing the tracked keys. Call `reset()` when disconnecting to release the last known keys.
+
 ## Related
 
 - [#9](https://github.com/squirelworks/international-squirrel-machines/issues/9)
