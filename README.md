@@ -3,7 +3,8 @@
 USB 4×4 macro pad — RP2040 module, USB-C, MX hot-swap sockets, diode matrix.
 Original International Squirrel Machines design (not QMK).
 
-Generate KiCad + fab: `python3 scripts/build_macro_pad.py`  
+See [output reproduction](REPRODUCING.md) for the KiCad library and generator setup.
+
 Target: **ERC 0 errors**, **DRC 0 errors**.
 
 ## Layout
@@ -17,7 +18,7 @@ Target: **ERC 0 errors**, **DRC 0 errors**.
 
 ## Fab ordering
 
-1. `python3 scripts/build_macro_pad.py`
+1. Regenerate the files using [the pinned generator setup](REPRODUCING.md).
 2. Upload `fab/ism-macropad-gerbers.zip`
 3. SMT: `fab/ism-macropad-cpl.csv` + `fab/BOM.csv`
 4. `cd shell && ./export.sh` — print STLs
@@ -37,7 +38,7 @@ Target: **ERC 0 errors**, **DRC 0 errors**.
 ## Flash
 
 ```bash
-cd macro-pad/firmware
+cd firmware
 mkdir -p build && cd build
 cmake .. && make -j
 # Hold BOOT, plug USB-C, copy ism_macropad.uf2 to RPI-RP2
@@ -75,4 +76,4 @@ The default firmware sends eight bytes: a modifier byte, a reserved byte, and si
 ## Related
 
 - [#9](https://github.com/squirelworks/international-squirrel-machines/issues/9)
-- Sibling keyboards under `keyboard/`
+- [ISM Keyboard](https://github.com/international-squirrel-machines/keyboard)
