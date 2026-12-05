@@ -5,6 +5,12 @@ Original International Squirrel Machines design (not QMK).
 
 See [output reproduction](REPRODUCING.md) for the KiCad library and generator setup.
 
+## Shared pins
+
+- [`ism-kicad-library`](https://github.com/international-squirrel-machines/ism-kicad-library) `@03ef129` → `.deps/library` (relative `common/` / `.deps/common` symlinks)
+- [`ism-hardware-build-tools`](https://github.com/international-squirrel-machines/ism-hardware-build-tools) `@c3c0c61` → `.deps/build-tools` / CI `scripts/`
+- [`ism-cad-verifier`](https://github.com/international-squirrel-machines/ism-cad-verifier) `@69b12c0` → CI `tools/`
+
 Target: **ERC 0 errors**, **DRC 0 errors**.
 
 ## Layout

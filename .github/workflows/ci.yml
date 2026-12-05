@@ -1,0 +1,153 @@
+name: Macro Pad CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LIBRARY_REF: 03ef1296e7b5082cb1ba091fed146666599f1cbb
+  BUILD_TOOLS_REF: c3c0c61636a2f96c0ee50e68ff98bfe933381b8f
+  CAD_VERIFIER_REF: 69b12c03051669784ef25d67d9bab177906ffdce
+  KICAD_IMAGE: kicad/kicad@sha256:5716d82aa247abdbe512650eb4e8fce5a4031cbbef0a2c8df83208a69fef87b2
+
+jobs:
+  board:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: international-squirrel-machines/ism-kicad-library
+          ref: ${{ env.LIBRARY_REF }}
+          path: .deps/library
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: international-squirrel-machines/ism-hardware-build-tools
+          ref: ${{ env.BUILD_TOOLS_REF }}
+          path: .deps/build-tools
+          persist-credentials: false
+      - name: Stage pinned shared checkouts
+        run: |
+          set -euo pipefail
+          # Relative symlinks so the KiCad container bind-mount at /workspace still resolves.
+          git rev-parse HEAD
+          git -C .deps/library rev-parse HEAD | tee artifacts-rev-library.txt
+          git -C .deps/build-tools rev-parse HEAD | tee artifacts-rev-build-tools.txt
+          test "$(cat artifacts-rev-library.txt)" = "$LIBRARY_REF"
+          test "$(cat artifacts-rev-build-tools.txt)" = "$BUILD_TOOLS_REF"
+          ln -sfn .deps/library common
+          ln -sfn library .deps/common
+          device_gen="$(mktemp)"
+          cp scripts/build_macro_pad.py "$device_gen"
+          rm -rf scripts
+          ln -sfn .deps/build-tools scripts
+          cp "$device_gen" scripts/build_macro_pad.py
+          rm -f "$device_gen"
+          test -d common/kicad
+          test -f .deps/common/kicad/ISM.kicad_sym
+          test -f scripts/ism_hw/__init__.py
+          test -f scripts/build_keyboard_60_mod.py
+          test -f scripts/build_macro_pad.py
+          test -e .deps/build-tools/prepare_kicad_symbols.py
+          grep -F '${KIPRJMOD}/../common/kicad/ISM.kicad_sym' kicad/sym-lib-table
+          grep -F '${KIPRJMOD}/../common/kicad/ISM.pretty' kicad/fp-lib-table
+          readlink common
+          readlink scripts
+          readlink .deps/common
+      - name: Guard against SW checkout pins
+        run: |
+          set -euo pipefail
+          needle='squirelworks/'
+          needle+='international-squirrel-machines'
+          matches="$(grep -R -n -F "$needle" .github || true)"
+          if [ -n "$matches" ]; then
+            echo "$matches" >&2
+            echo "SW checkout/pin references remain under .github/" >&2
+            exit 1
+          fi
+      - name: Regenerate board in pinned KiCad 8.0.9
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          docker pull "$KICAD_IMAGE"
+          docker run --rm --network none --user 0:0 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace" \
+            --workdir /workspace --entrypoint /bin/bash "$KICAD_IMAGE" -ec '
+              set -euo pipefail
+              kicad-cli version | grep -E "^8\.0\.9"
+              mkdir -p "$HOME/.config/kicad/8.0"
+              cp /usr/share/kicad/template/{sym-lib-table,fp-lib-table} "$HOME/.config/kicad/8.0/"
+              /usr/bin/python3 -B .deps/build-tools/prepare_kicad_symbols.py /usr/share/kicad/symbols
+              test -f .deps/common/kicad/ISM.kicad_sym
+              test -d common/kicad
+              /usr/bin/python3 -B scripts/build_macro_pad.py
+              test -s fab/ism-macropad-cpl.csv
+              test -s fab/ism-macropad-gerbers.zip
+              test -s fab/BOM.csv
+              test -s kicad/erc.rpt
+              test -s kicad/drc.rpt
+            '
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ("erc.rpt", "drc.rpt"):
+              text = Path("kicad") / name
+              errors = sum(1 for line in text.read_text().splitlines() if "; error" in line)
+              print(name, "errors", errors)
+              assert errors == 0, name
+          print("macro-pad ERC/DRC clean after regen")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: ism-macropad-board
+          path: |
+            fab/ism-macropad-cpl.csv
+            fab/BOM.csv
+            fab/ism-macropad-gerbers.zip
+            kicad/erc.rpt
+            kicad/drc.rpt
+          if-no-files-found: error
+
+  mechanical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install OpenSCAD
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends openscad fonts-liberation
+          openscad --version
+      - name: Export shell
+        run: |
+          git rev-parse HEAD
+          bash shell/export.sh
+          for name in case_bottom case_plate case_top_frame; do
+            test -s "shell/$name.stl"
+            test -s "shell/$name.step"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: ism-macropad-mechanical
+          path: |
+            shell/case_bottom.stl
+            shell/case_plate.stl
+            shell/case_top_frame.stl
+            shell/case_bottom.step
+            shell/case_plate.step
+            shell/case_top_frame.step
+          if-no-files-found: error
