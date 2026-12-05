@@ -1,8 +1,6 @@
 # Output reproduction
 
-This device was migrated from [`1e7f6c93bb9fa88a6060b67d5cb8532861da5914`](https://github.com/squirelworks/international-squirrel-machines/tree/1e7f6c93bb9fa88a6060b67d5cb8532861da5914/macro-pad).
-
-The device-specific generator lives in `scripts/build_macro_pad.py`. It regenerates the board, schematic, project, Gerber and drill archive, BOM, and placement CSV with KiCad 8, and can be paired with the Pico SDK firmware build and OpenSCAD STL export. The shared build-tools checkout supplies `ism_hw` and the keyboard schematic routine that the macro pad reuses. The source STEP exporter writes bounding-box placeholders with a single Cartesian point; the migration preserves those files as mechanical scaffolds.
+The device-specific generator lives in `scripts/build_macro_pad.py`. It regenerates the board, schematic, project, Gerber and drill archive, BOM, and placement CSV with KiCad 8, and can be paired with the Pico SDK firmware build and OpenSCAD STL export. The shared build-tools checkout supplies `ism_hw` and the keyboard schematic routine that the macro pad reuses. The source STEP exporter writes bounding-box placeholders with a single Cartesian point; those files remain as mechanical scaffolds.
 
 For a local Linux regeneration, use KiCad 8 and its Python bindings. Check out:
 
