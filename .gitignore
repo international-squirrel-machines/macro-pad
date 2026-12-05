@@ -1,0 +1,7 @@
+# Local pin checkouts used by KiCad lib tables / CI
+/common
+/.deps
+/tools
+/cad-verify-out
+/cad-verify-base
+/.device-scripts
